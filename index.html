@@ -122,7 +122,7 @@
         <!-- ==================== 分頁 1：今日戰績紀錄 ==================== -->
         <section id="tab-record" class="tab-content space-y-5">
             
-            <!-- 日期與額外未出貨投幣設定 -->
+            <!-- 日期與當日總投幣金額設定 -->
             <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                     <div>
@@ -138,7 +138,7 @@
                         </label>
                         <div class="relative flex items-center">
                             <span class="absolute left-3.5 font-black text-amber-500 text-sm">$</span>
-                            <input type="number" id="sessionExtraSpent" min="0" step="10" placeholder="輸入今日總花費" oninput="recalculateSession()" class="w-full pl-8 pr-3 py-2 bg-amber-50/80 border border-amber-300 rounded-xl font-black text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <input type="number" id="sessionTotalCoinSpent" min="0" step="10" placeholder="0" oninput="recalculateSession()" class="w-full pl-8 pr-3 py-2 bg-amber-50/70 border border-amber-200 rounded-xl font-black text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
                         </div>
                     </div>
                 </div>
@@ -478,8 +478,8 @@
                         <input type="number" id="tempQty" min="1" value="1" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-800">
                     </div>
                     <div>
-                        <label class="text-xs font-bold text-amber-700 block mb-1">加進今日總投幣金額 ($ 選填)</label>
-                        <input type="number" id="tempSpent" min="0" step="10" value="0" placeholder="0" class="w-full px-3.5 py-2 bg-amber-50/60 border border-amber-200 rounded-xl text-sm font-black text-amber-900">
+                        <label class="text-xs font-bold text-slate-600 block mb-1">商品分類</label>
+                        <input type="text" value="其他" disabled class="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-bold text-slate-500">
                     </div>
                 </div>
 
@@ -623,6 +623,8 @@
         };
 
         const DEFAULT_CATEGORIES = ['公仔', '玩偶', '盲盒', '零食雜貨', '其他'];
+
+        const DEFAULT_IMG = 'https://placehold.co/240x240/F1F5F9/94A3B8?text=%E7%84%A1%E5%9C%96%E7%89%87';
 
         // 初次開啟的實用範例圖鑑資料
         const DEFAULT_SAMPLE_CATALOG = [
@@ -774,7 +776,6 @@
             renderCategorySelects(newCat);
             closeCustomCategoryModal();
             showToast(`已新增分類「${newCat}」！`);
-        }
         }
 
         function saveCatalogToStorage() {
@@ -1199,7 +1200,6 @@
             document.getElementById('tempPoints').value = '5';
             document.getElementById('tempPrice').value = '80';
             document.getElementById('tempQty').value = '1';
-            document.getElementById('tempSpent').value = '50';
             document.getElementById('tempSaveToCatalog').checked = false;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -1217,7 +1217,6 @@
             const unitPoints = Number(document.getElementById('tempPoints').value) || 0;
             const unitPrice = Number(document.getElementById('tempPrice').value) || 0;
             const qty = Math.max(1, Number(document.getElementById('tempQty').value) || 1);
-            const itemSpent = Math.max(0, Number(document.getElementById('tempSpent').value) || 0);
             const saveToCat = document.getElementById('tempSaveToCatalog').checked;
 
             let newCatId = 'temp_' + Date.now();
@@ -1245,11 +1244,6 @@
                 unitPrice,
                 qty
             });
-
-            if (itemSpent > 0) {
-                const totalSpentInput = document.getElementById('sessionExtraSpent');
-                totalSpentInput.value = (Number(totalSpentInput.value) || 0) + itemSpent;
-            }
 
             renderSessionItems();
             recalculateSession();
@@ -1282,13 +1276,6 @@
             recalculateSession();
         }
 
-        function updateSessionItemField(index, field, value) {
-            const item = currentSessionItems[index];
-            if (!item) return;
-            item[field] = Math.max(0, Number(value) || 0);
-            recalculateSession();
-        }
-
         function removeSessionItem(index) {
             currentSessionItems.splice(index, 1);
             renderSessionItems();
@@ -1311,7 +1298,7 @@
                 const subPoints = item.unitPoints * item.qty;
                 const subValue = item.unitPrice * item.qty;
                 return `
-                    <div class="bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-3">
+                    <div class="bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-3">
                         <div class="flex items-center gap-3 flex-1 min-w-0">
                             <img src="${item.image || DEFAULT_IMG}" onerror="this.src='${DEFAULT_IMG}'" class="w-14 h-14 rounded-xl object-cover bg-white border border-slate-200 shrink-0">
                             <div class="min-w-0 flex-1">
@@ -1323,15 +1310,15 @@
                             </div>
                         </div>
 
-                        <!-- 數量自填與加減控制 -->
-                        <div class="flex items-center gap-2 shrink-0">
-                            <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-xs">
+                        <!-- 數量自填與微調控制 -->
+                        <div class="flex items-center justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">
+                            <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5">
                                 <button type="button" onclick="updateSessionItemQty(${idx}, -1)" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-600 font-black">-</button>
-                                <input type="number" min="1" step="1" value="${item.qty}" onchange="setSessionItemQty(${idx}, this.value)" onfocus="this.select()" aria-label="夾到數量" class="w-12 text-center font-black text-sm text-slate-800 bg-transparent focus:outline-none focus:bg-pink-50/60 rounded-md py-0.5">
+                                <input type="number" min="0" step="1" value="${item.qty}" onchange="setSessionItemQty(${idx}, this.value)" onfocus="this.select()" aria-label="夾到數量" class="w-12 text-center font-black text-sm text-slate-800 bg-transparent focus:outline-none focus:bg-pink-50/70 rounded-md py-0.5">
                                 <button type="button" onclick="updateSessionItemQty(${idx}, 1)" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-pink-50 text-pink-600 font-black">+</button>
                             </div>
 
-                            <button type="button" onclick="removeSessionItem(${idx})" class="p-1.5 text-slate-400 hover:text-rose-500" title="移除此項">
+                            <button type="button" onclick="removeSessionItem(${idx})" class="p-1.5 text-slate-400 hover:text-rose-500">
                                 <i data-lucide="x-circle" class="w-4 h-4"></i>
                             </button>
                         </div>
@@ -1342,8 +1329,7 @@
         }
 
         function recalculateSession() {
-            const totalCoinSpent = Number(document.getElementById('sessionExtraSpent').value) || 0;
-            let legacyItemsSpentSum = 0;
+            const totalSpent = Math.max(0, Number(document.getElementById('sessionTotalCoinSpent').value) || 0);
             let totalQty = 0;
             let totalPoints = 0;
             let totalValue = 0;
@@ -1352,10 +1338,8 @@
                 totalQty += item.qty;
                 totalPoints += (item.unitPoints * item.qty);
                 totalValue += (item.unitPrice * item.qty);
-                legacyItemsSpentSum += (Number(item.itemSpent) || 0);
             });
 
-            const totalSpent = totalCoinSpent + legacyItemsSpentSum;
             const netProfit = totalValue - totalSpent;
             const avgCost = totalQty > 0 ? Math.round(totalSpent / totalQty) : 0;
 
@@ -1389,20 +1373,19 @@
             const savedBadge = document.getElementById('sessionLastSaved');
 
             if (existing) {
-                const legacySum = (existing.items || []).reduce((acc, i) => acc + (Number(i.itemSpent) || 0), 0);
-                const mergedTotalSpent = existing.totalSpent !== undefined
+                const items = JSON.parse(JSON.stringify(existing.items || []));
+                const legacyItemsSpent = items.reduce((sum, it) => sum + (Number(it.itemSpent) || 0), 0);
+                const totalCoin = existing.totalSpent !== undefined
                     ? existing.totalSpent
-                    : ((Number(existing.extraSpent) || 0) + legacySum);
-                document.getElementById('sessionExtraSpent').value = mergedTotalSpent || "";
+                    : ((Number(existing.extraSpent) || 0) + legacyItemsSpent);
+
+                document.getElementById('sessionTotalCoinSpent').value = totalCoin || "";
                 document.getElementById('sessionNote').value = existing.note || "";
-                currentSessionItems = JSON.parse(JSON.stringify(existing.items || [])).map(i => {
-                    const { itemSpent, ...rest } = i;
-                    return rest;
-                });
+                currentSessionItems = items;
                 savedBadge.textContent = "已載入該日紀錄";
                 savedBadge.className = "text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md";
             } else {
-                document.getElementById('sessionExtraSpent').value = "";
+                document.getElementById('sessionTotalCoinSpent').value = "";
                 document.getElementById('sessionNote').value = "";
                 currentSessionItems = [];
                 savedBadge.textContent = "新紀錄 (尚未儲存)";
@@ -1419,7 +1402,7 @@
                 return;
             }
 
-            const totalSpent = Number(document.getElementById('sessionExtraSpent').value) || 0;
+            const totalSpent = Math.max(0, Number(document.getElementById('sessionTotalCoinSpent').value) || 0);
             const note = document.getElementById('sessionNote').value.trim();
 
             let totalQty = 0;
@@ -1434,7 +1417,6 @@
 
             const sessionPayload = {
                 date: dateStr,
-                extraSpent: totalSpent,
                 totalSpent,
                 totalQty,
                 totalPoints,
