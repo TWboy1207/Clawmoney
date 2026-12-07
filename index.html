@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>夾娃娃戰績與圖鑑系統 | 免登入單機版</title>
+    <!-- Apple iOS 主畫面 Web App (PWA) 專屬設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="夾娃娃戰績">
+    <meta name="theme-color" content="#FF477E">
+    <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="">
+    <link id="appFavicon" rel="icon" type="image/png" href="">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Noto Sans TC & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F4F6FB;
+            color: #1E293B;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .arcade-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .arcade-btn:active {
+            transform: scale(0.96);
+        }
+        .arcade-header-bg {
+            background: linear-gradient(135deg, #FF477E 0%, #7209B7 100%);
+        }
+        /* iOS 瀏海 / 動態島與底部 Home 橫條安全區域適配 */
+        .ios-safe-top {
+            padding-top: max(0.875rem, env(safe-area-inset-top));
+        }
+        .ios-safe-bottom {
+            padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+        }
+        .ios-body-safe-bottom {
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body class="ios-body-safe-bottom md:pb-10 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 (完全免登入設計 + iOS 安全區域頂部留白) -->
+    <header class="arcade-header-bg text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 pb-3.5 ios-safe-top flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/20 p-2 rounded-2xl backdrop-blur-sm border border-white/30">
+                    <i data-lucide="joystick" class="w-6 h-6 text-yellow-300"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-lg tracking-wide leading-tight flex items-center gap-1.5">
+                        夾娃娃戰績帳本
+                        <span class="text-[10px] bg-emerald-400 text-slate-900 px-2 py-0.5 rounded-full font-extrabold">免登入</span>
+                    </h1>
+                    <p class="text-[11px] text-pink-100 flex items-center gap-1 mt-0.5">
+                        <i data-lucide="hard-drive" class="w-3 h-3 text-cyan-200"></i>
+                        本機獨立儲存・資料互不干擾
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- 一鍵分享按鈕 -->
+                <button onclick="shareAppLink()" class="arcade-btn bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 backdrop-blur-sm" title="複製連結分享給朋友">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">分享給朋友</span>
+                </button>
+                <!-- 備份/還原按鈕 -->
+                <button onclick="openBackupModal()" class="arcade-btn bg-slate-900/35 hover:bg-slate-900/55 border border-white/20 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 backdrop-blur-sm" title="匯出或匯入 JSON 備份">
+                    <i data-lucide="database-backup" class="w-4 h-4 text-amber-300"></i>
+                    <span>備份 / 還原</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 桌面版分頁導覽 -->
+        <nav class="hidden md:block bg-black/15 border-t border-white/10">
+            <div class="max-w-4xl mx-auto px-4 flex gap-2 py-1.5">
+                <button onclick="switchTab('record')" data-tab="record" class="nav-tab-btn flex-1 py-2 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition bg-white text-purple-900 shadow-sm">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i> 今日戰績紀錄
+                </button>
+                <button onclick="switchTab('catalog')" data-tab="catalog" class="nav-tab-btn flex-1 py-2 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white/80 hover:bg-white/10">
+                    <i data-lucide="package" class="w-4 h-4"></i> 獎品點數圖鑑
+                </button>
+                <button onclick="switchTab('history')" data-tab="history" class="nav-tab-btn flex-1 py-2 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white/80 hover:bg-white/10">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> 歷史統計報表
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 pt-5">
+
+        <!-- ==================== 分頁 1：今日戰績紀錄 ==================== -->
+        <section id="tab-record" class="tab-content space-y-5">
+            
+            <!-- 日期與額外未出貨投幣設定 -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                        <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">出擊日期</label>
+                        <div class="relative flex items-center">
+                            <i data-lucide="calendar" class="w-4 h-4 text-pink-500 absolute left-3 pointer-events-none"></i>
+                            <input type="date" id="sessionDate" onchange="loadSessionForDate(this.value)" class="pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        </div>
+                    </div>
+                    <div class="flex-1 sm:max-w-xs">
+                        <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                            額外未出貨投幣 (試爪/打空機台 NT$)
+                        </label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3.5 font-black text-slate-400 text-sm">$</span>
+                            <input type="number" id="sessionExtraSpent" min="0" step="10" placeholder="0" oninput="recalculateSession()" class="w-full pl-8 pr-3 py-2 bg-amber-50/60 border border-amber-200 rounded-xl font-black text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 即時損益儀表板 -->
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-4">
+                    <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                        <span class="text-[11px] text-slate-500 font-bold block">夾到總件數</span>
+                        <div class="flex items-baseline gap-1 mt-1">
+                            <span id="summaryTotalQty" class="text-xl font-black text-slate-800">0</span>
+                            <span class="text-xs text-slate-400 font-bold">件</span>
+                        </div>
+                    </div>
+                    <div class="bg-purple-50/70 p-3 rounded-2xl border border-purple-100">
+                        <span class="text-[11px] text-purple-600 font-bold block">總獲得點數</span>
+                        <div class="flex items-baseline gap-1 mt-1">
+                            <span id="summaryTotalPoints" class="text-xl font-black text-purple-700">0</span>
+                            <span class="text-xs text-purple-500 font-bold">點</span>
+                        </div>
+                    </div>
+                    <div class="bg-cyan-50/70 p-3 rounded-2xl border border-cyan-100">
+                        <span class="text-[11px] text-cyan-700 font-bold block">獎品總價值</span>
+                        <div class="flex items-baseline gap-0.5 mt-1">
+                            <span class="text-xs text-cyan-600 font-bold">$</span>
+                            <span id="summaryTotalValue" class="text-xl font-black text-cyan-800">0</span>
+                        </div>
+                    </div>
+                    <div class="bg-amber-50/70 p-3 rounded-2xl border border-amber-100">
+                        <span class="text-[11px] text-amber-700 font-bold block">今日總花費</span>
+                        <div class="flex items-baseline gap-0.5 mt-1">
+                            <span class="text-xs text-amber-600 font-bold">$</span>
+                            <span id="summaryTotalSpent" class="text-xl font-black text-amber-800">0</span>
+                        </div>
+                        <span id="summaryAvgCost" class="text-[10px] text-amber-600/80 font-bold block mt-0.5">均價 $0/件</span>
+                    </div>
+                    <div id="summaryProfitCard" class="col-span-2 sm:col-span-1 bg-emerald-50 p-3 rounded-2xl border border-emerald-200 transition-colors">
+                        <span id="summaryProfitLabel" class="text-[11px] text-emerald-700 font-bold block">今日淨損益</span>
+                        <div class="flex items-baseline gap-1 mt-1">
+                            <span id="summaryNetProfit" class="text-xl font-black text-emerald-600">+$0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 快速從圖鑑加入戰利品 + 臨時物品輸入 -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-pink-500"></i>
+                        點擊圖鑑加入今日戰利品
+                    </h2>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openTempItemModal()" class="arcade-btn text-xs font-bold text-amber-700 hover:bg-amber-100 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                            <i data-lucide="zap" class="w-3.5 h-3.5"></i> 臨時未建檔物品
+                        </button>
+                        <button onclick="openItemModal()" class="arcade-btn text-xs font-bold text-pink-600 hover:bg-pink-100 bg-pink-50 border border-pink-200 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增圖鑑
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 搜尋框 -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="quickCatalogSearch" oninput="renderQuickCatalog()" placeholder="搜尋獎品名稱或分類快速加入..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400">
+                </div>
+
+                <!-- 橫向捲動圖鑑選擇列 -->
+                <div id="quickCatalogList" class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                    <!-- JS 動態渲染圖鑑卡片 -->
+                </div>
+            </div>
+
+            <!-- 今日已夾到物品明細清單 -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
+                        <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i>
+                        今日戰利品明細
+                    </h2>
+                    <span id="sessionLastSaved" class="text-xs text-slate-400">尚未儲存</span>
+                </div>
+
+                <div id="sessionItemsContainer" class="space-y-3">
+                    <!-- JS 動態渲染今日夾到的物品列 -->
+                </div>
+
+                <!-- 備註與儲存按鈕 -->
+                <div class="mt-5 pt-4 border-t border-slate-100 space-y-3">
+                    <div>
+                        <label class="text-xs font-bold text-slate-500 block mb-1">今日戰況備註（場地、機台、保夾心得等）</label>
+                        <input type="text" id="sessionNote" placeholder="例如：一中街旗艦店3號機台，甩爪出貨！" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    </div>
+                    <button onclick="saveDailySession()" class="arcade-btn w-full py-3.5 rounded-2xl font-black text-white text-base shadow-lg shadow-pink-500/25 arcade-header-bg flex items-center justify-center gap-2">
+                        <i data-lucide="save" class="w-5 h-5"></i>
+                        儲存今日戰績紀錄
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 2：獎品點數圖鑑資料庫 ==================== -->
+        <section id="tab-catalog" class="tab-content hidden space-y-5">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-black text-lg text-slate-800 flex items-center gap-2">
+                            <i data-lucide="database" class="w-5 h-5 text-purple-600"></i>
+                            專屬獎品與點數資料庫
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">建立常打的公仔、玩偶、盲盒或零食的點數與市場價值，紀錄戰績時一鍵帶入！</p>
+                    </div>
+                    <button onclick="openItemModal()" class="arcade-btn bg-purple-600 hover:bg-purple-700 text-white px-4 py-2.5 rounded-2xl font-bold text-sm shadow-md shadow-purple-500/20 flex items-center justify-center gap-1.5 shrink-0">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        新增獎品項目
+                    </button>
+                </div>
+
+                <!-- 搜尋與分類篩選 -->
+                <div class="flex flex-col sm:flex-row gap-2.5 mb-5">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="catalogSearchInput" oninput="renderCatalogGrid()" placeholder="搜尋獎品名稱..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    </div>
+                    <select id="catalogCategoryFilter" onchange="renderCatalogGrid()" class="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                        <option value="ALL">全部分類</option>
+                        <option value="公仔">公仔</option>
+                        <option value="玩偶">玩偶</option>
+                        <option value="盲盒">盲盒</option>
+                        <option value="零食雜貨">零食雜貨</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+
+                <!-- 圖鑑卡片網格 -->
+                <div id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <!-- JS 動態渲染圖鑑項目 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 3：歷史統計報表 ==================== -->
+        <section id="tab-history" class="tab-content hidden space-y-5">
+            <!-- 總體戰績儀表板 -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-black text-lg text-slate-800 flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="w-5 h-5 text-pink-500"></i>
+                        生涯 / 區間總戰績統計
+                    </h2>
+                    <select id="historyMonthFilter" onchange="renderHistoryStats()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none">
+                        <option value="ALL">全部歷史紀錄</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                        <span class="text-xs text-slate-500 font-bold">累計出擊天數</span>
+                        <p id="statTotalDays" class="text-2xl font-black text-slate-800 mt-1">0 天</p>
+                    </div>
+                    <div class="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-100">
+                        <span class="text-xs text-amber-700 font-bold">累計投入總花費</span>
+                        <p id="statTotalSpent" class="text-2xl font-black text-amber-700 mt-1">$0</p>
+                    </div>
+                    <div class="bg-purple-50/70 p-3.5 rounded-2xl border border-purple-100">
+                        <span class="text-xs text-purple-700 font-bold">累計點數 / 總價值</span>
+                        <p id="statTotalPointsValue" class="text-base sm:text-lg font-black text-purple-800 mt-1">0 點 / $0</p>
+                    </div>
+                    <div id="statNetCard" class="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200">
+                        <span class="text-xs text-emerald-700 font-bold">累計總淨損益</span>
+                        <p id="statNetProfit" class="text-2xl font-black text-emerald-600 mt-1">+$0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 每日歷史戰績列表 -->
+            <div class="space-y-3" id="historyRecordsList">
+                <!-- JS 動態渲染歷史紀錄卡片 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 手機版底部固定導覽列 (適配 iPhone 底部安全區域) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] z-30 px-2 pt-1.5 ios-safe-bottom flex justify-around">
+        <button onclick="switchTab('record')" data-tab="record" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center gap-1 text-pink-600 font-bold">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            <span class="text-[11px]">今日戰績</span>
+        </button>
+        <button onclick="switchTab('catalog')" data-tab="catalog" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center gap-1 text-slate-400 font-medium">
+            <i data-lucide="package" class="w-5 h-5"></i>
+            <span class="text-[11px]">獎品圖鑑</span>
+        </button>
+        <button onclick="switchTab('history')" data-tab="history" class="mobile-nav-btn flex-1 py-1.5 flex flex-col items-center gap-1 text-slate-400 font-medium">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+            <span class="text-[11px]">歷史報表</span>
+        </button>
+    </nav>
+
+    <!-- ==================== 彈窗 1：新增 / 編輯獎品圖鑑 ==================== -->
+    <div id="itemModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 id="itemModalTitle" class="font-black text-lg text-slate-800">新增獎品至圖鑑</h3>
+                <button onclick="closeItemModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-400">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="itemForm" onsubmit="handleSaveCatalogItem(event)" class="space-y-4 mt-4">
+                <input type="hidden" id="editItemId">
+                
+                <!-- 圖片上傳與預覽區 -->
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1.5">獎品圖片（自動壓縮儲存，支援相機拍照或相簿）</label>
+                    <div class="flex items-center gap-4">
+                        <div class="w-24 h-24 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0 relative">
+                            <img id="itemImagePreview" src="" alt="預覽" class="w-full h-full object-cover hidden">
+                            <div id="itemImagePlaceholder" class="text-center p-2">
+                                <i data-lucide="camera" class="w-6 h-6 text-slate-400 mx-auto"></i>
+                                <span class="text-[10px] text-slate-400 block mt-1">無圖片</span>
+                            </div>
+                        </div>
+                        <div class="flex-1 space-y-2">
+                            <label class="arcade-btn cursor-pointer inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                選擇照片 / 拍照
+                                <input type="file" id="itemImageFile" accept="image/*" onchange="handleImageUpload(event)" class="hidden">
+                            </label>
+                            <input type="url" id="itemImageUrl" oninput="handleImageUrlInput(this.value)" placeholder="或貼上圖片網址 (https://...)" class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-400">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">獎品名稱 *</label>
+                    <input type="text" id="itemName" required placeholder="例如：海賊王 魯夫五檔公仔 / 吉伊卡哇玩偶" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-purple-400">
+                </div>
+
+                <!-- 一鍵網路比價查詢工具列 -->
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold text-slate-600 flex items-center gap-1">
+                            <i data-lucide="search-check" class="w-3.5 h-3.5 text-pink-500"></i>
+                            一鍵網路比價查詢 (依上方商品名稱)
+                        </span>
+                        <span class="text-[10px] text-slate-400">另開視窗查市價</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="openPriceSearch('shopee')" class="arcade-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1">
+                            <span>🛒 蝦皮購物</span>
+                        </button>
+                        <button type="button" onclick="openPriceSearch('ruten')" class="arcade-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
+                            <span>🏷️ 露天市集</span>
+                        </button>
+                        <button type="button" onclick="openPriceSearch('momo')" class="arcade-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 flex items-center gap-1">
+                            <span>🛍️ MOMO購物</span>
+                        </button>
+                        <button type="button" onclick="openPriceSearch('pchome')" class="arcade-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center gap-1">
+                            <span>📦 PChome 24h</span>
+                        </button>
+                        <button type="button" onclick="openPriceSearch('google')" class="arcade-btn text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 flex items-center gap-1">
+                            <span>🔍 Google 購物</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                    <label class="text-xs font-bold text-cyan-700 block mb-1">單件參考價值 / 市價 (NT$ 台幣) *</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">$</span>
+                        <input type="number" id="itemPrice" required min="0" step="1" value="150" class="w-full pl-8 pr-3.5 py-2.5 bg-cyan-50/60 border border-cyan-200 rounded-xl text-sm font-black text-cyan-900 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                    </div>
+                </div>
+                    <div>
+                        <label class="text-xs font-bold text-purple-700 block mb-1">單件點數 (Points) *</label>
+                        <input type="number" id="itemPoints" required min="0" step="1" value="10" class="w-full px-3.5 py-2.5 bg-purple-50/60 border border-purple-200 rounded-xl text-sm font-black text-purple-900 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">商品分類 *</label>
+                    <select id="itemCategory" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                        <option value="公仔">公仔</option>
+                        <option value="玩偶">玩偶</option>
+                        <option value="盲盒">盲盒</option>
+                        <option value="零食雜貨">零食雜貨</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">參考賣場網址 (選填，方便日後點擊回查行情)</label>
+                    <div class="relative flex items-center">
+                        <i data-lucide="link" class="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none"></i>
+                        <input type="url" id="itemRefUrl" placeholder="貼上蝦皮 / MOMO / 露天商品頁面網址 (https://...)" class="w-full pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    </div>
+                </div>
+
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeItemModal()" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-600 hover:bg-slate-200">取消</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-purple-600 hover:bg-purple-700 text-white shadow-md">儲存至圖鑑</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 2：臨時未建檔物品快速加入 ==================== -->
+    <div id="tempItemModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="font-black text-lg text-slate-800 flex items-center gap-2">
+                    <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i>
+                    加入臨時未建檔物品
+                </h3>
+                <button onclick="closeTempItemModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-400">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleAddTempItem(event)" class="space-y-4 mt-4">
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">物品名稱 *</label>
+                    <input type="text" id="tempName" required placeholder="例如：小零食 / 雜貨小物" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-purple-700 block mb-1">單件點數</label>
+                        <input type="number" id="tempPoints" min="0" value="5" class="w-full px-3.5 py-2 bg-purple-50/60 border border-purple-200 rounded-xl text-sm font-black text-purple-900">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-cyan-700 block mb-1">單件參考價值 ($)</label>
+                        <input type="number" id="tempPrice" min="0" value="80" class="w-full px-3.5 py-2 bg-cyan-50/60 border border-cyan-200 rounded-xl text-sm font-black text-cyan-900">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">夾到數量</label>
+                        <input type="number" id="tempQty" min="1" value="1" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-800">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-amber-700 block mb-1">該項投幣花費 ($)</label>
+                        <input type="number" id="tempSpent" min="0" step="10" value="50" class="w-full px-3.5 py-2 bg-amber-50/60 border border-amber-200 rounded-xl text-sm font-black text-amber-900">
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2 cursor-pointer pt-1">
+                    <input type="checkbox" id="tempSaveToCatalog" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500">
+                    <span class="text-xs font-bold text-slate-600">同時將此物品永久加入我的獎品圖鑑</span>
+                </label>
+
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeTempItemModal()" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-600">取消</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-amber-500 hover:bg-amber-600 text-white shadow-md">加入今日清單</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 3：本地儲存說明與 JSON 備份/還原 ==================== -->
+    <div id="backupModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="font-black text-lg text-slate-800 flex items-center gap-2">
+                    <i data-lucide="database-backup" class="w-5 h-5 text-amber-500"></i>
+                    資料備份與還原
+                </h3>
+                <button onclick="closeBackupModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-400">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                所有圖鑑與戰績皆安全儲存在您目前裝置的瀏覽器本機空間（<code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-bold">localStorage</code>）中，免註冊且與他人完全隔離。建議定期匯出備份檔保存至手機或雲端硬碟。
+            </p>
+            <div class="space-y-2.5 pt-1">
+                <button onclick="exportBackupJSON()" class="arcade-btn w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                    匯出完整備份檔 (.json)
+                </button>
+                <label class="arcade-btn cursor-pointer w-full py-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="upload" class="w-4 h-4 text-amber-600"></i>
+                    選擇備份檔匯入還原
+                    <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 4：快速選擇比價平台 ==================== -->
+    <div id="quickCompareModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <div class="min-w-0 pr-2">
+                    <span class="text-[10px] font-bold text-pink-600 uppercase tracking-wider block">即時行情比價</span>
+                    <h3 id="quickCompareTitle" class="font-black text-base text-slate-800 truncate">商品名稱</h3>
+                </div>
+                <button onclick="closeQuickCompareModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+                <button type="button" onclick="executeQuickCompare('shopee')" class="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 font-bold text-sm flex items-center justify-between">
+                    <span>🛒 前往 蝦皮購物 搜尋</span>
+                    <i data-lucide="external-link" class="w-4 h-4 opacity-70"></i>
+                </button>
+                <button type="button" onclick="executeQuickCompare('ruten')" class="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-sm flex items-center justify-between">
+                    <span>🏷️ 前往 露天市集 搜尋</span>
+                    <i data-lucide="external-link" class="w-4 h-4 opacity-70"></i>
+                </button>
+                <button type="button" onclick="executeQuickCompare('momo')" class="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-pink-50 hover:bg-pink-100 text-pink-800 border border-pink-200 font-bold text-sm flex items-center justify-between">
+                    <span>🛍️ 前往 MOMO購物 搜尋</span>
+                    <i data-lucide="external-link" class="w-4 h-4 opacity-70"></i>
+                </button>
+                <button type="button" onclick="executeQuickCompare('pchome')" class="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 font-bold text-sm flex items-center justify-between">
+                    <span>📦 前往 PChome 24h 搜尋</span>
+                    <i data-lucide="external-link" class="w-4 h-4 opacity-70"></i>
+                </button>
+                <button type="button" onclick="executeQuickCompare('google')" class="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold text-sm flex items-center justify-between">
+                    <span>🔍 前往 Google 購物 搜尋</span>
+                    <i data-lucide="external-link" class="w-4 h-4 opacity-70"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全域提示訊息 Toast -->
+    <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div class="bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 backdrop-blur-md border border-white/10">
+            <span id="toastIconWrapper" class="flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            </span>
+            <span id="toastMessage">操作成功</span>
+        </div>
+    </div>
+
+    <!-- 自訂確認對話框 -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-black text-lg text-slate-800" id="confirmTitle">確定要刪除嗎？</h3>
+            <p class="text-xs text-slate-500" id="confirmDesc">刪除後將無法復原此筆資料。</p>
+            <div class="flex gap-2.5 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-slate-100 text-slate-600">取消</button>
+                <button id="confirmYesBtn" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-rose-600 text-white shadow-md">確定刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 應用程式核心邏輯 (純 localStorage 本地儲存，免登入) -->
+    <script>
+        // localStorage 儲存鍵名
+        const STORAGE_KEYS = {
+            CATALOG: 'claw_tracker_catalog_v1',
+            SESSIONS: 'claw_tracker_sessions_v1',
+            INITIALIZED: 'claw_tracker_init_v1'
+        };
+
+        // 預設圖片佔位符
+        const DEFAULT_IMG = "https://placehold.co/200x200/F3E8FF/7E22CE?text=Prize";
+
+        // 初次開啟的實用範例圖鑑資料
+        const DEFAULT_SAMPLE_CATALOG = [
+            {
+                id: 'sample_1',
+                name: '海賊王 景品公仔 (標準盒)',
+                category: '公仔',
+                points: 35,
+                price: 380,
+                image: 'https://placehold.co/240x240/EDE9FE/6D28D9?text=%E6%99%AF%E5%93%81%E5%85%AC%E4%BB%94',
+                createdAt: Date.now()
+            },
+            {
+                id: 'sample_2',
+                name: '吉伊卡哇 / 三麗鷗 絨毛玩偶',
+                category: '玩偶',
+                points: 20,
+                price: 250,
+                image: 'https://placehold.co/240x240/FCE7F3/DB2777?text=%E7%B5%A8%E6%AF%9B%E7%8E%A9%E5%81%B6',
+                createdAt: Date.now() - 1000
+            },
+            {
+                id: 'sample_3',
+                name: 'POP MART 潮流盲盒',
+                category: '盲盒',
+                points: 30,
+                price: 330,
+                image: 'https://placehold.co/240x240/CFFAFE/0E7490?text=%E6%BD%AE%E6%B5%81%E7%9B%B2%E7%9B%92',
+                createdAt: Date.now() - 2000
+            },
+            {
+                id: 'sample_4',
+                name: '日韓進口零食 / 洗衣球',
+                category: '零食雜貨',
+                points: 8,
+                price: 90,
+                image: 'https://placehold.co/240x240/FEF3C7/B45309?text=%E9%9B%B6%E9%A3%9F%E9%9B%9C%E8%B2%A8',
+                createdAt: Date.now() - 3000
+            }
+        ];
+
+        // 全域狀態
+        let catalogItems = [];
+        let dailySessions = [];
+        let currentSessionItems = [];
+        let uploadedBase64Image = "";
+
+        // 取得今日日期 YYYY-MM-DD
+        function getTodayStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now - offset).toISOString().split('T')[0];
+        }
+
+        // 載入 localStorage 資料
+        function loadAllDataFromStorage() {
+            try {
+                const isInit = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
+                const rawCatalog = localStorage.getItem(STORAGE_KEYS.CATALOG);
+                const rawSessions = localStorage.getItem(STORAGE_KEYS.SESSIONS);
+
+                if (!isInit && !rawCatalog) {
+                    catalogItems = [...DEFAULT_SAMPLE_CATALOG];
+                    saveCatalogToStorage();
+                    localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+                } else {
+                    catalogItems = rawCatalog ? JSON.parse(rawCatalog) : [];
+                }
+
+                dailySessions = rawSessions ? JSON.parse(rawSessions) : [];
+                dailySessions.sort((a, b) => b.date.localeCompare(a.date));
+            } catch (e) {
+                console.error("讀取本地資料失敗:", e);
+                catalogItems = [];
+                dailySessions = [];
+            }
+        }
+
+        function saveCatalogToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.CATALOG, JSON.stringify(catalogItems));
+            } catch (e) {
+                showToast("瀏覽器儲存空間已滿，請減少圖片數量或先匯出備份！", true);
+            }
+        }
+
+        function saveSessionsToStorage() {
+            try {
+                dailySessions.sort((a, b) => b.date.localeCompare(a.date));
+                localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(dailySessions));
+            } catch (e) {
+                showToast("儲存戰績失敗，請檢查瀏覽器空間", true);
+            }
+        }
+
+        // Toast 提示
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toastBox');
+            const msgEl = document.getElementById('toastMessage');
+            const iconWrapper = document.getElementById('toastIconWrapper');
+            
+            msgEl.textContent = msg;
+            if (iconWrapper) {
+                if (isError) {
+                    iconWrapper.innerHTML = '<i data-lucide="alert-circle" class="w-4 h-4 text-rose-400"></i>';
+                } else {
+                    iconWrapper.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>';
+                }
+            }
+            lucide.createIcons();
+
+            box.classList.remove('opacity-0', '-translate-y-2');
+            box.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', '-translate-y-2');
+            }, 2800);
+        }
+
+        // 自訂確認對話框
+        function showConfirm(title, desc, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmDesc').textContent = desc;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            document.getElementById('confirmYesBtn').onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 分享網址給朋友
+        function shareAppLink() {
+            const url = window.location.href;
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast("已複製連結！朋友打開即擁有各自獨立帳本，完全互不干擾！");
+        }
+
+        // ==================== 獎品圖鑑管理 (圖片壓縮 + CRUD) ====================
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    // 壓縮至最大寬高 280px，JPEG 0.72 品質，大幅節省 localStorage 容量
+                    const canvas = document.createElement('canvas');
+                    const MAX_SIZE = 280;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height) {
+                        if (width > MAX_SIZE) {
+                            height *= MAX_SIZE / width;
+                            width = MAX_SIZE;
+                        }
+                    } else {
+                        if (height > MAX_SIZE) {
+                            width *= MAX_SIZE / height;
+                            height = MAX_SIZE;
+                        }
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    uploadedBase64Image = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('itemImageUrl').value = '';
+                    showImagePreview(uploadedBase64Image);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleImageUrlInput(url) {
+            if (url.trim()) {
+                uploadedBase64Image = "";
+                showImagePreview(url.trim());
+            } else if (!uploadedBase64Image) {
+                hideImagePreview();
+            }
+        }
+
+        function showImagePreview(src) {
+            const img = document.getElementById('itemImagePreview');
+            const placeholder = document.getElementById('itemImagePlaceholder');
+            img.src = src;
+            img.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+        }
+
+        function hideImagePreview() {
+            const img = document.getElementById('itemImagePreview');
+            const placeholder = document.getElementById('itemImagePlaceholder');
+            img.src = '';
+            img.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+        }
+
+        function openItemModal(itemId = null) {
+            const modal = document.getElementById('itemModal');
+            const form = document.getElementById('itemForm');
+            form.reset();
+            uploadedBase64Image = "";
+            hideImagePreview();
+
+            if (itemId) {
+                const item = catalogItems.find(i => i.id === itemId);
+                if (item) {
+                    document.getElementById('itemModalTitle').textContent = "編輯獎品圖鑑";
+                    document.getElementById('editItemId').value = item.id;
+                    document.getElementById('itemName').value = item.name;
+                    document.getElementById('itemCategory').value = item.category || "公仔";
+                    document.getElementById('itemPoints').value = item.points || 0;
+                    document.getElementById('itemPrice').value = item.price || 0;
+                    document.getElementById('itemRefUrl').value = item.refUrl || "";
+                    
+                    if (item.image) {
+                        if (item.image.startsWith('data:image')) {
+                            uploadedBase64Image = item.image;
+                        } else {
+                            document.getElementById('itemImageUrl').value = item.image;
+                        }
+                        showImagePreview(item.image);
+                    }
+                }
+            } else {
+                document.getElementById('itemModalTitle').textContent = "新增獎品至圖鑑";
+                document.getElementById('editItemId').value = "";
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeItemModal() {
+            const modal = document.getElementById('itemModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleSaveCatalogItem(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editItemId').value;
+            const name = document.getElementById('itemName').value.trim();
+            const category = document.getElementById('itemCategory').value;
+            const points = Number(document.getElementById('itemPoints').value) || 0;
+            const price = Number(document.getElementById('itemPrice').value) || 0;
+            const urlInput = document.getElementById('itemImageUrl').value.trim();
+            const refUrl = document.getElementById('itemRefUrl').value.trim();
+            const finalImage = uploadedBase64Image || urlInput || "";
+
+            if (editId) {
+                const idx = catalogItems.findIndex(i => i.id === editId);
+                if (idx !== -1) {
+                    catalogItems[idx] = {
+                        ...catalogItems[idx],
+                        name,
+                        category,
+                        points,
+                        price,
+                        image: finalImage,
+                        refUrl,
+                        updatedAt: Date.now()
+                    };
+                }
+                showToast("已更新獎品圖鑑！");
+            } else {
+                catalogItems.unshift({
+                    id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    name,
+                    category,
+                    points,
+                    price,
+                    image: finalImage,
+                    refUrl,
+                    createdAt: Date.now()
+                });
+                showToast("已成功新增至獎品圖鑑！");
+            }
+
+            saveCatalogToStorage();
+            renderQuickCatalog();
+            renderCatalogGrid();
+            closeItemModal();
+        }
+
+        function deleteCatalogItem(itemId, itemName) {
+            showConfirm(`刪除「${itemName}」？`, "刪除後將從獎品圖鑑移除（不影響已儲存的歷史戰績）。", () => {
+                catalogItems = catalogItems.filter(i => i.id !== itemId);
+                saveCatalogToStorage();
+                renderQuickCatalog();
+                renderCatalogGrid();
+                showToast("已刪除圖鑑項目");
+            });
+        }
+
+        function renderCatalogGrid() {
+            const grid = document.getElementById('catalogGrid');
+            const keyword = document.getElementById('catalogSearchInput').value.toLowerCase().trim();
+            const category = document.getElementById('catalogCategoryFilter').value;
+
+            const filtered = catalogItems.filter(item => {
+                const matchKeyword = item.name.toLowerCase().includes(keyword);
+                const matchCategory = category === 'ALL' || item.category === category;
+                return matchKeyword && matchCategory;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <i data-lucide="package-open" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                        <p class="font-bold text-slate-500 text-sm">找不到符合條件的獎品</p>
+                        <p class="text-xs text-slate-400 mt-1">點擊右上角「新增獎品項目」來建立您的專屬圖鑑吧！</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => `
+                <div class="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/80 flex gap-3.5 items-center hover:shadow-md transition">
+                    <img src="${item.image || DEFAULT_IMG}" onerror="this.src='${DEFAULT_IMG}'" alt="${item.name}" class="w-20 h-20 rounded-xl object-cover bg-white border border-slate-200 shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 mb-1">${item.category || '其他'}</span>
+                        <h4 class="font-extrabold text-slate-800 text-sm truncate" title="${item.name}">${item.name}</h4>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <span class="text-xs font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-100">${item.points} 點</span>
+                            <span class="text-xs font-black text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded-lg border border-cyan-100">$${item.price}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-200/60">
+                            <button onclick="quickAddAndSwitch('${item.id}')" class="text-[11px] font-bold text-pink-600 hover:text-pink-700 flex items-center gap-0.5">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> 記一筆
+                            </button>
+                            <button onclick="openQuickCompareModal('${item.name.replace(/'/g, "\\'")}')" class="text-[11px] font-bold text-amber-700 hover:bg-amber-100 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-200/80 flex items-center gap-0.5" title="多平台比價搜尋">
+                                <span>🔍 比價</span>
+                            </button>
+                            ${item.refUrl ? `
+                                <a href="${item.refUrl}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-blue-600 hover:bg-blue-100 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-200/80 flex items-center gap-0.5" title="開啟已儲存的參考賣場">
+                                    <span>🔗 參考賣場</span>
+                                </a>
+                            ` : ''}
+                            <div class="flex-1"></div>
+                            <button onclick="openItemModal('${item.id}')" class="p-1 text-slate-400 hover:text-slate-700" title="編輯">
+                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteCatalogItem('${item.id}', '${item.name.replace(/'/g, "\\'")}')" class="p-1 text-slate-400 hover:text-rose-600" title="刪除">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // ==================== 各大電商平台一鍵比價搜尋 ====================
+        let quickCompareKeyword = "";
+
+        function buildPlatformSearchUrl(platform, keyword) {
+            const encoded = encodeURIComponent(keyword.trim());
+            switch (platform) {
+                case 'shopee':
+                    return `https://shopee.tw/search?keyword=${encoded}`;
+                case 'ruten':
+                    return `https://www.ruten.com.tw/find/?q=${encoded}`;
+                case 'momo':
+                    return `https://www.momoshop.com.tw/search/searchShop.jsp?keyword=${encoded}`;
+                case 'pchome':
+                    return `https://ecshweb.pchome.com.tw/search/v3.3/?q=${encoded}`;
+                case 'google':
+                default:
+                    return `https://www.google.com/search?tbm=shop&q=${encoded}`;
+            }
+        }
+
+        function openPriceSearch(platform) {
+            const name = document.getElementById('itemName').value.trim();
+            if (!name) {
+                showToast("請先輸入「獎品名稱」再進行比價搜尋！", true);
+                document.getElementById('itemName').focus();
+                return;
+            }
+            const url = buildPlatformSearchUrl(platform, name);
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+
+        function openQuickCompareModal(itemName) {
+            quickCompareKeyword = itemName;
+            document.getElementById('quickCompareTitle').textContent = itemName;
+            const modal = document.getElementById('quickCompareModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeQuickCompareModal() {
+            const modal = document.getElementById('quickCompareModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function executeQuickCompare(platform) {
+            if (!quickCompareKeyword) return;
+            const url = buildPlatformSearchUrl(platform, quickCompareKeyword);
+            window.open(url, '_blank', 'noopener,noreferrer');
+            closeQuickCompareModal();
+        }
+
+        // ==================== 今日戰績紀錄與即時損益計算 ====================
+        function renderQuickCatalog() {
+            const list = document.getElementById('quickCatalogList');
+            const keyword = document.getElementById('quickCatalogSearch').value.toLowerCase().trim();
+
+            const filtered = catalogItems.filter(item => 
+                item.name.toLowerCase().includes(keyword) || 
+                (item.category && item.category.toLowerCase().includes(keyword))
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="w-full text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        找不到獎品？可點擊上方「臨時未建檔物品」或「新增圖鑑」！
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(item => `
+                <button onclick="addItemToSession('${item.id}')" class="arcade-btn shrink-0 w-28 bg-slate-50 hover:bg-pink-50/60 border border-slate-200 hover:border-pink-300 rounded-2xl p-2 text-left transition flex flex-col">
+                    <div class="relative w-full h-20 rounded-xl overflow-hidden bg-white mb-1.5 border border-slate-100">
+                        <img src="${item.image || DEFAULT_IMG}" onerror="this.src='${DEFAULT_IMG}'" class="w-full h-full object-cover">
+                        <span class="absolute bottom-1 right-1 bg-slate-900/80 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md backdrop-blur-sm">
+                            +${item.points}點
+                        </span>
+                    </div>
+                    <div class="font-bold text-xs text-slate-800 truncate w-full">${item.name}</div>
+                    <div class="text-[11px] font-extrabold text-cyan-700 mt-0.5">價值 $${item.price}</div>
+                </button>
+            `).join('');
+        }
+
+        function quickAddAndSwitch(catalogId) {
+            addItemToSession(catalogId);
+            switchTab('record');
+        }
+
+        function addItemToSession(catalogId) {
+            const catItem = catalogItems.find(i => i.id === catalogId);
+            if (!catItem) return;
+
+            const existing = currentSessionItems.find(i => i.catalogId === catalogId);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                currentSessionItems.push({
+                    catalogId: catItem.id,
+                    name: catItem.name,
+                    image: catItem.image || "",
+                    unitPoints: Number(catItem.points) || 0,
+                    unitPrice: Number(catItem.price) || 0,
+                    qty: 1,
+                    itemSpent: 0
+                });
+            }
+            renderSessionItems();
+            recalculateSession();
+            showToast(`已加入「${catItem.name}」`);
+        }
+
+        // 臨時未建檔物品彈窗控制
+        function openTempItemModal() {
+            const modal = document.getElementById('tempItemModal');
+            document.getElementById('tempName').value = '';
+            document.getElementById('tempPoints').value = '5';
+            document.getElementById('tempPrice').value = '80';
+            document.getElementById('tempQty').value = '1';
+            document.getElementById('tempSpent').value = '50';
+            document.getElementById('tempSaveToCatalog').checked = false;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTempItemModal() {
+            const modal = document.getElementById('tempItemModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleAddTempItem(e) {
+            e.preventDefault();
+            const name = document.getElementById('tempName').value.trim();
+            const unitPoints = Number(document.getElementById('tempPoints').value) || 0;
+            const unitPrice = Number(document.getElementById('tempPrice').value) || 0;
+            const qty = Math.max(1, Number(document.getElementById('tempQty').value) || 1);
+            const itemSpent = Math.max(0, Number(document.getElementById('tempSpent').value) || 0);
+            const saveToCat = document.getElementById('tempSaveToCatalog').checked;
+
+            let newCatId = 'temp_' + Date.now();
+            if (saveToCat) {
+                newCatId = 'item_' + Date.now();
+                catalogItems.unshift({
+                    id: newCatId,
+                    name,
+                    category: '其他',
+                    points: unitPoints,
+                    price: unitPrice,
+                    image: '',
+                    createdAt: Date.now()
+                });
+                saveCatalogToStorage();
+                renderQuickCatalog();
+                renderCatalogGrid();
+            }
+
+            currentSessionItems.push({
+                catalogId: newCatId,
+                name,
+                image: '',
+                unitPoints,
+                unitPrice,
+                qty,
+                itemSpent
+            });
+
+            renderSessionItems();
+            recalculateSession();
+            closeTempItemModal();
+            showToast(`已加入「${name}」`);
+        }
+
+        function updateSessionItemQty(index, delta) {
+            const item = currentSessionItems[index];
+            if (!item) return;
+            item.qty += delta;
+            if (item.qty <= 0) {
+                currentSessionItems.splice(index, 1);
+            }
+            renderSessionItems();
+            recalculateSession();
+        }
+
+        function updateSessionItemField(index, field, value) {
+            const item = currentSessionItems[index];
+            if (!item) return;
+            item[field] = Math.max(0, Number(value) || 0);
+            recalculateSession();
+        }
+
+        function removeSessionItem(index) {
+            currentSessionItems.splice(index, 1);
+            renderSessionItems();
+            recalculateSession();
+        }
+
+        function renderSessionItems() {
+            const container = document.getElementById('sessionItemsContainer');
+            if (currentSessionItems.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <p class="text-sm font-bold text-slate-400">今日尚未加入任何夾到的獎品</p>
+                        <p class="text-xs text-slate-400 mt-1">請從上方圖鑑點擊獎品，或加入臨時物品！</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = currentSessionItems.map((item, idx) => {
+                const subPoints = item.unitPoints * item.qty;
+                const subValue = item.unitPrice * item.qty;
+                return `
+                    <div class="bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <img src="${item.image || DEFAULT_IMG}" onerror="this.src='${DEFAULT_IMG}'" class="w-14 h-14 rounded-xl object-cover bg-white border border-slate-200 shrink-0">
+                            <div class="min-w-0 flex-1">
+                                <h4 class="font-extrabold text-slate-800 text-sm truncate">${item.name}</h4>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] font-bold">
+                                    <span class="text-purple-700 bg-purple-100/80 px-2 py-0.5 rounded-md">${item.unitPoints}點/件 (共${subPoints}點)</span>
+                                    <span class="text-cyan-800 bg-cyan-100/80 px-2 py-0.5 rounded-md">$${item.unitPrice}/件 (共$${subValue})</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 該項投幣花費與數量控制 -->
+                        <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-amber-700">投幣花費$</span>
+                                <input type="number" min="0" step="10" value="${item.itemSpent || ''}" placeholder="0" oninput="updateSessionItemField(${idx}, 'itemSpent', this.value)" class="w-20 px-2 py-1 bg-white border border-amber-200 rounded-lg text-xs font-black text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            </div>
+
+                            <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5">
+                                <button onclick="updateSessionItemQty(${idx}, -1)" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-600 font-black">-</button>
+                                <span class="w-8 text-center font-black text-sm text-slate-800">${item.qty}</span>
+                                <button onclick="updateSessionItemQty(${idx}, 1)" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-pink-50 text-pink-600 font-black">+</button>
+                            </div>
+
+                            <button onclick="removeSessionItem(${idx})" class="p-1.5 text-slate-400 hover:text-rose-500">
+                                <i data-lucide="x-circle" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function recalculateSession() {
+            const extraSpent = Number(document.getElementById('sessionExtraSpent').value) || 0;
+            let itemsSpentSum = 0;
+            let totalQty = 0;
+            let totalPoints = 0;
+            let totalValue = 0;
+
+            currentSessionItems.forEach(item => {
+                totalQty += item.qty;
+                totalPoints += (item.unitPoints * item.qty);
+                totalValue += (item.unitPrice * item.qty);
+                itemsSpentSum += (Number(item.itemSpent) || 0);
+            });
+
+            const totalSpent = itemsSpentSum + extraSpent;
+            const netProfit = totalValue - totalSpent;
+            const avgCost = totalQty > 0 ? Math.round(totalSpent / totalQty) : 0;
+
+            document.getElementById('summaryTotalQty').textContent = totalQty;
+            document.getElementById('summaryTotalPoints').textContent = totalPoints;
+            document.getElementById('summaryTotalValue').textContent = totalValue.toLocaleString();
+            document.getElementById('summaryTotalSpent').textContent = totalSpent.toLocaleString();
+            document.getElementById('summaryAvgCost').textContent = `均價 $${avgCost}/件`;
+
+            const profitCard = document.getElementById('summaryProfitCard');
+            const profitLabel = document.getElementById('summaryProfitLabel');
+            const profitEl = document.getElementById('summaryNetProfit');
+
+            if (netProfit >= 0) {
+                profitCard.className = "col-span-2 sm:col-span-1 bg-emerald-50 p-3 rounded-2xl border border-emerald-200 transition-colors";
+                profitLabel.className = "text-[11px] text-emerald-700 font-bold block";
+                profitLabel.textContent = "今日淨損益 (大賺!)";
+                profitEl.className = "text-xl font-black text-emerald-600";
+                profitEl.textContent = `+$${netProfit.toLocaleString()}`;
+            } else {
+                profitCard.className = "col-span-2 sm:col-span-1 bg-rose-50 p-3 rounded-2xl border border-rose-200 transition-colors";
+                profitLabel.className = "text-[11px] text-rose-700 font-bold block";
+                profitLabel.textContent = "今日淨損益 (小虧)";
+                profitEl.className = "text-xl font-black text-rose-600";
+                profitEl.textContent = `-$${Math.abs(netProfit).toLocaleString()}`;
+            }
+        }
+
+        function loadSessionForDate(dateStr) {
+            const existing = dailySessions.find(s => s.date === dateStr);
+            const savedBadge = document.getElementById('sessionLastSaved');
+
+            if (existing) {
+                document.getElementById('sessionExtraSpent').value = existing.extraSpent || 0;
+                document.getElementById('sessionNote').value = existing.note || "";
+                currentSessionItems = JSON.parse(JSON.stringify(existing.items || []));
+                savedBadge.textContent = "已載入該日紀錄";
+                savedBadge.className = "text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md";
+            } else {
+                document.getElementById('sessionExtraSpent').value = "";
+                document.getElementById('sessionNote').value = "";
+                currentSessionItems = [];
+                savedBadge.textContent = "新紀錄 (尚未儲存)";
+                savedBadge.className = "text-xs text-slate-400";
+            }
+            renderSessionItems();
+            recalculateSession();
+        }
+
+        function saveDailySession() {
+            const dateStr = document.getElementById('sessionDate').value;
+            if (!dateStr) {
+                showToast("請先選擇日期", true);
+                return;
+            }
+
+            const extraSpent = Number(document.getElementById('sessionExtraSpent').value) || 0;
+            const note = document.getElementById('sessionNote').value.trim();
+
+            let itemsSpentSum = 0;
+            let totalQty = 0;
+            let totalPoints = 0;
+            let totalValue = 0;
+
+            currentSessionItems.forEach(item => {
+                totalQty += item.qty;
+                totalPoints += (item.unitPoints * item.qty);
+                totalValue += (item.unitPrice * item.qty);
+                itemsSpentSum += (Number(item.itemSpent) || 0);
+            });
+
+            const totalSpent = itemsSpentSum + extraSpent;
+
+            const sessionPayload = {
+                date: dateStr,
+                extraSpent,
+                totalSpent,
+                totalQty,
+                totalPoints,
+                totalValue,
+                netProfit: totalValue - totalSpent,
+                note,
+                items: JSON.parse(JSON.stringify(currentSessionItems)),
+                updatedAt: Date.now()
+            };
+
+            const existingIdx = dailySessions.findIndex(s => s.date === dateStr);
+            if (existingIdx !== -1) {
+                dailySessions[existingIdx] = sessionPayload;
+            } else {
+                dailySessions.push(sessionPayload);
+            }
+
+            saveSessionsToStorage();
+            updateHistoryMonthOptions();
+            renderHistoryStats();
+            document.getElementById('sessionLastSaved').textContent = "剛剛已儲存";
+            document.getElementById('sessionLastSaved').className = "text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md";
+            showToast(`🎉 已成功儲存 ${dateStr} 戰績！`);
+        }
+
+        // ==================== 歷史統計報表 ====================
+        function updateHistoryMonthOptions() {
+            const select = document.getElementById('historyMonthFilter');
+            const currentVal = select.value;
+            const months = [...new Set(dailySessions.map(s => s.date.slice(0, 7)))].sort().reverse();
+            
+            select.innerHTML = `<option value="ALL">全部歷史紀錄</option>` + 
+                months.map(m => `<option value="${m}">${m.replace('-', ' 年 ')} 月</option>`).join('');
+            
+            if (months.includes(currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function renderHistoryStats() {
+            const filterMonth = document.getElementById('historyMonthFilter').value;
+            const filtered = filterMonth === 'ALL' 
+                ? dailySessions 
+                : dailySessions.filter(s => s.date.startsWith(filterMonth));
+
+            let totalSpent = 0;
+            let totalPoints = 0;
+            let totalValue = 0;
+
+            filtered.forEach(s => {
+                totalSpent += (s.totalSpent || 0);
+                totalPoints += (s.totalPoints || 0);
+                totalValue += (s.totalValue || 0);
+            });
+
+            const netProfit = totalValue - totalSpent;
+
+            document.getElementById('statTotalDays').textContent = `${filtered.length} 天`;
+            document.getElementById('statTotalSpent').textContent = `$${totalSpent.toLocaleString()}`;
+            document.getElementById('statTotalPointsValue').textContent = `${totalPoints} 點 / $${totalValue.toLocaleString()}`;
+
+            const netCard = document.getElementById('statNetCard');
+            const netEl = document.getElementById('statNetProfit');
+            if (netProfit >= 0) {
+                netCard.className = "bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200";
+                netEl.className = "text-2xl font-black text-emerald-600 mt-1";
+                netEl.textContent = `+$${netProfit.toLocaleString()}`;
+            } else {
+                netCard.className = "bg-rose-50 p-3.5 rounded-2xl border border-rose-200";
+                netEl.className = "text-2xl font-black text-rose-600 mt-1";
+                netEl.textContent = `-$${Math.abs(netProfit).toLocaleString()}`;
+            }
+
+            const listContainer = document.getElementById('historyRecordsList');
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-white rounded-3xl p-10 text-center border border-slate-200/80">
+                        <i data-lucide="calendar-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                        <p class="font-bold text-slate-500 text-sm">尚無戰績紀錄</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(session => {
+                const isWin = (session.netProfit || 0) >= 0;
+                const itemsTags = (session.items || []).map(i => 
+                    `<span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg">
+                        ${i.name} <span class="text-pink-600">x${i.qty}</span>
+                    </span>`
+                ).join('');
+
+                return `
+                    <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div class="flex items-center gap-2.5">
+                                <span class="font-black text-base text-slate-800">${session.date}</span>
+                                <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${isWin ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                    ${isWin ? `賺 $${session.netProfit}` : `賠 $${Math.abs(session.netProfit)}`}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="editHistorySession('${session.date}')" class="text-xs font-bold text-purple-600 hover:bg-purple-50 px-2.5 py-1.5 rounded-xl">
+                                    編輯
+                                </button>
+                                <button onclick="deleteHistorySession('${session.date}')" class="text-xs font-bold text-slate-400 hover:text-rose-600 p-1.5 rounded-xl">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 p-2.5 rounded-2xl">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">總投入花費</span>
+                                <span class="font-black text-sm text-slate-800">$${session.totalSpent || 0}</span>
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">獲得點數</span>
+                                <span class="font-black text-sm text-purple-700">${session.totalPoints || 0} 點</span>
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">獎品總值</span>
+                                <span class="font-black text-sm text-cyan-700">$${session.totalValue || 0}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1.5">
+                            ${itemsTags || '<span class="text-xs text-slate-400">無夾獲物品</span>'}
+                        </div>
+
+                        ${session.note ? `<p class="text-xs text-slate-500 bg-amber-50/60 px-3 py-2 rounded-xl border border-amber-100">📝 ${session.note}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function editHistorySession(dateStr) {
+            document.getElementById('sessionDate').value = dateStr;
+            loadSessionForDate(dateStr);
+            switchTab('record');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteHistorySession(dateStr) {
+            showConfirm(`刪除 ${dateStr} 的戰績？`, "此動作將永久移除該日的收支與戰利品紀錄。", () => {
+                dailySessions = dailySessions.filter(s => s.date !== dateStr);
+                saveSessionsToStorage();
+                updateHistoryMonthOptions();
+                renderHistoryStats();
+                showToast("已刪除該日戰績");
+            });
+        }
+
+        // ==================== JSON 備份匯出與匯入還原 ====================
+        function openBackupModal() {
+            const modal = document.getElementById('backupModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeBackupModal() {
+            const modal = document.getElementById('backupModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function exportBackupJSON() {
+            const backupData = {
+                app: 'ClawMachineTracker',
+                exportedAt: new Date().toISOString(),
+                catalogItems,
+                dailySessions
+            };
+            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `夾娃娃戰績備份_${getTodayStr()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("備份檔已匯出下載！");
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.catalogItems) || !Array.isArray(parsed.dailySessions)) {
+                        throw new Error("格式不符");
+                    }
+                    catalogItems = parsed.catalogItems;
+                    dailySessions = parsed.dailySessions;
+                    saveCatalogToStorage();
+                    saveSessionsToStorage();
+                    localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+
+                    renderQuickCatalog();
+                    renderCatalogGrid();
+                    updateHistoryMonthOptions();
+                    renderHistoryStats();
+                    loadSessionForDate(document.getElementById('sessionDate').value);
+                    closeBackupModal();
+                    showToast("成功還原備份資料！");
+                } catch (err) {
+                    showToast("備份檔案格式錯誤，無法匯入", true);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==================== 分頁切換 ====================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = "nav-tab-btn flex-1 py-2 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition bg-white text-purple-900 shadow-sm";
+                } else {
+                    btn.className = "nav-tab-btn flex-1 py-2 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition text-white/80 hover:bg-white/10";
+                }
+            });
+
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = "mobile-nav-btn flex-1 py-1.5 flex flex-col items-center gap-1 text-pink-600 font-bold";
+                } else {
+                    btn.className = "mobile-nav-btn flex-1 py-1.5 flex flex-col items-center gap-1 text-slate-400 font-medium";
+                }
+            });
+        }
+
+        // 啟動應用程式
+        // 動態繪製高解析度 180x180 iOS 桌面 App 圖示 (Apple Touch Icon)
+        function generateAppleTouchIcon() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 180;
+                canvas.height = 180;
+                const ctx = canvas.getContext('2d');
+
+                // 背景漸層 (#FF477E -> #7209B7)
+                const bgGrad = ctx.createLinearGradient(0, 0, 180, 180);
+                bgGrad.addColorStop(0, '#FF477E');
+                bgGrad.addColorStop(1, '#7209B7');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, 180, 180);
+
+                // 頂部微光暈裝飾
+                const glowGrad = ctx.createRadialGradient(45, 35, 5, 45, 35, 110);
+                glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+                glowGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = glowGrad;
+                ctx.fillRect(0, 0, 180, 180);
+
+                // 繪製夾娃娃機天車與鋼索
+                ctx.strokeStyle = '#FDE047';
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // 垂直拉桿
+                ctx.beginPath();
+                ctx.moveTo(90, 14);
+                ctx.lineTo(90, 44);
+                ctx.stroke();
+
+                // 爪子圓形關節
+                ctx.fillStyle = '#FACC15';
+                ctx.beginPath();
+                ctx.arc(90, 48, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 左爪臂
+                ctx.beginPath();
+                ctx.moveTo(82, 52);
+                ctx.lineTo(44, 80);
+                ctx.lineTo(54, 112);
+                ctx.stroke();
+
+                // 右爪臂
+                ctx.beginPath();
+                ctx.moveTo(98, 52);
+                ctx.lineTo(136, 80);
+                ctx.lineTo(126, 112);
+                ctx.stroke();
+
+                // 繪製中間獎品扭蛋球 (下半部白、上半部亮青色)
+                const cx = 90, cy = 116, r = 34;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.clip();
+
+                // 扭蛋下半部 (純白)
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(cx - r, cy, r * 2, r);
+
+                // 扭蛋上半部 (亮青藍漸層)
+                const capGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy);
+                capGrad.addColorStop(0, '#38BDF8');
+                capGrad.addColorStop(1, '#0284C7');
+                ctx.fillStyle = capGrad;
+                ctx.fillRect(cx - r, cy - r, r * 2, r);
+
+                // 扭蛋中線
+                ctx.strokeStyle = '#1E293B';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx - r, cy);
+                ctx.lineTo(cx + r, cy);
+                ctx.stroke();
+                ctx.restore();
+
+                // 扭蛋外框
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 扭蛋高光反光
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.beginPath();
+                ctx.ellipse(78, 100, 9, 5, -Math.PI / 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                const dataUrl = canvas.toDataURL('image/png');
+                const appleIcon = document.getElementById('appleTouchIcon');
+                const favIcon = document.getElementById('appFavicon');
+                if (appleIcon) appleIcon.href = dataUrl;
+                if (favIcon) favIcon.href = dataUrl;
+            } catch (e) {
+                console.warn('產生 Apple Touch Icon 失敗:', e);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            generateAppleTouchIcon();
+            lucide.createIcons();
+            loadAllDataFromStorage();
+            
+            const today = getTodayStr();
+            document.getElementById('sessionDate').value = today;
+            
+            renderQuickCatalog();
+            renderCatalogGrid();
+            updateHistoryMonthOptions();
+            renderHistoryStats();
+            loadSessionForDate(today);
+        });
+    </script>
+</body>
+</html>
