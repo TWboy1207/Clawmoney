@@ -278,34 +278,62 @@
         <!-- ==================== 分頁 3：歷史統計報表 ==================== -->
         <section id="tab-history" class="tab-content hidden space-y-5">
             <!-- 總體戰績儀表板 -->
-            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
-                <div class="flex items-center justify-between mb-4">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <h2 class="font-black text-lg text-slate-800 flex items-center gap-2">
                         <i data-lucide="pie-chart" class="w-5 h-5 text-pink-500"></i>
-                        生涯 / 區間總戰績統計
+                        <span id="historyReportHeading">生涯 / 區間總戰績統計</span>
                     </h2>
-                    <select id="historyMonthFilter" onchange="renderHistoryStats()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none">
-                        <option value="ALL">全部歷史紀錄</option>
-                    </select>
+                    <!-- 年月雙層篩選器 + 上/下月快速切換 -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="historyYearFilter" onchange="onHistoryYearChange()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-400">
+                            <option value="ALL">全部年份</option>
+                        </select>
+                        <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5">
+                            <button type="button" onclick="stepHistoryMonth(1)" class="p-1 rounded-lg hover:bg-white text-slate-500 hover:text-purple-700 transition" title="上一個有紀錄的月份">
+                                <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <select id="historyMonthFilter" onchange="renderHistoryStats()" class="px-2 py-1 bg-transparent text-xs font-bold text-slate-700 focus:outline-none">
+                                <option value="ALL">全部月份</option>
+                            </select>
+                            <button type="button" onclick="stepHistoryMonth(-1)" class="p-1 rounded-lg hover:bg-white text-slate-500 hover:text-purple-700 transition" title="下一個有紀錄的月份">
+                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
-                        <span class="text-xs text-slate-500 font-bold">累計出擊天數</span>
+                        <span class="text-xs text-slate-500 font-bold">區間出擊天數</span>
                         <p id="statTotalDays" class="text-2xl font-black text-slate-800 mt-1">0 天</p>
                     </div>
                     <div class="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-100">
-                        <span class="text-xs text-amber-700 font-bold">累計投入總花費</span>
+                        <span class="text-xs text-amber-700 font-bold">區間投入總花費</span>
                         <p id="statTotalSpent" class="text-2xl font-black text-amber-700 mt-1">$0</p>
                     </div>
                     <div class="bg-purple-50/70 p-3.5 rounded-2xl border border-purple-100">
-                        <span class="text-xs text-purple-700 font-bold">累計點數 / 總價值</span>
+                        <span class="text-xs text-purple-700 font-bold">區間點數 / 總價值</span>
                         <p id="statTotalPointsValue" class="text-base sm:text-lg font-black text-purple-800 mt-1">0 點 / $0</p>
                     </div>
                     <div id="statNetCard" class="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200">
-                        <span class="text-xs text-emerald-700 font-bold">累計總淨損益</span>
+                        <span class="text-xs text-emerald-700 font-bold">區間總淨損益</span>
                         <p id="statNetProfit" class="text-2xl font-black text-emerald-600 mt-1">+$0</p>
                     </div>
+                </div>
+            </div>
+
+            <!-- 各月戰績彙總卡片區 (檢視全部或單一年份時顯示) -->
+            <div id="monthlySummarySection" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3 hidden">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-sm text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="calendar-range" class="w-4 h-4 text-purple-600"></i>
+                        每月戰績總覽（點擊月份可查看當月明細）
+                    </h3>
+                    <span id="monthlySummaryCount" class="text-[11px] font-bold text-slate-400"></span>
+                </div>
+                <div id="monthlySummaryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- JS 動態渲染每月統計卡片 -->
                 </div>
             </div>
 
@@ -1444,23 +1472,88 @@
 
         // ==================== 歷史統計報表 ====================
         function updateHistoryMonthOptions() {
-            const select = document.getElementById('historyMonthFilter');
-            const currentVal = select.value;
-            const months = [...new Set(dailySessions.map(s => s.date.slice(0, 7)))].sort().reverse();
-            
-            select.innerHTML = `<option value="ALL">全部歷史紀錄</option>` + 
-                months.map(m => `<option value="${m}">${m.replace('-', ' 年 ')} 月</option>`).join('');
-            
-            if (months.includes(currentVal)) {
-                select.value = currentVal;
+            const yearSelect = document.getElementById('historyYearFilter');
+            const monthSelect = document.getElementById('historyMonthFilter');
+            const prevYear = yearSelect.value || 'ALL';
+            const prevMonth = monthSelect.value || 'ALL';
+
+            const years = [...new Set(dailySessions.map(s => s.date.slice(0, 4)))].sort().reverse();
+            yearSelect.innerHTML = `<option value="ALL">全部年份</option>` +
+                years.map(y => `<option value="${y}">${y} 年</option>`).join('');
+            yearSelect.value = years.includes(prevYear) ? prevYear : 'ALL';
+
+            populateMonthDropdown(prevMonth);
+        }
+
+        function populateMonthDropdown(preferredMonth = 'ALL') {
+            const selectedYear = document.getElementById('historyYearFilter').value;
+            const monthSelect = document.getElementById('historyMonthFilter');
+
+            const relevantSessions = selectedYear === 'ALL'
+                ? dailySessions
+                : dailySessions.filter(s => s.date.startsWith(selectedYear));
+
+            const months = [...new Set(relevantSessions.map(s => s.date.slice(0, 7)))].sort().reverse();
+
+            monthSelect.innerHTML = `<option value="ALL">${selectedYear === 'ALL' ? '全部年月' : `${selectedYear} 全年`}</option>` +
+                months.map(m => {
+                    const [y, mm] = m.split('-');
+                    const label = selectedYear === 'ALL' ? `${y} 年 ${Number(mm)} 月` : `${Number(mm)} 月`;
+                    return `<option value="${m}">${label}</option>`;
+                }).join('');
+
+            monthSelect.value = months.includes(preferredMonth) ? preferredMonth : 'ALL';
+        }
+
+        function onHistoryYearChange() {
+            populateMonthDropdown('ALL');
+            renderHistoryStats();
+        }
+
+        function selectSpecificYearMonth(ym) {
+            const year = ym.slice(0, 4);
+            document.getElementById('historyYearFilter').value = year;
+            populateMonthDropdown(ym);
+            renderHistoryStats();
+        }
+
+        function stepHistoryMonth(direction) {
+            const monthSelect = document.getElementById('historyMonthFilter');
+            const options = [...monthSelect.options].map(o => o.value).filter(v => v !== 'ALL');
+            if (options.length === 0) return;
+
+            const current = monthSelect.value;
+            if (current === 'ALL') {
+                monthSelect.value = options[0];
+            } else {
+                const idx = options.indexOf(current);
+                const nextIdx = Math.min(Math.max(idx + direction, 0), options.length - 1);
+                monthSelect.value = options[nextIdx];
             }
+            renderHistoryStats();
         }
 
         function renderHistoryStats() {
+            const filterYear = document.getElementById('historyYearFilter').value;
             const filterMonth = document.getElementById('historyMonthFilter').value;
-            const filtered = filterMonth === 'ALL' 
-                ? dailySessions 
-                : dailySessions.filter(s => s.date.startsWith(filterMonth));
+
+            let filtered = dailySessions;
+            if (filterMonth !== 'ALL') {
+                filtered = dailySessions.filter(s => s.date.startsWith(filterMonth));
+            } else if (filterYear !== 'ALL') {
+                filtered = dailySessions.filter(s => s.date.startsWith(filterYear));
+            }
+
+            // 更新標題文字提示目前篩選區間
+            const headingEl = document.getElementById('historyReportHeading');
+            if (filterMonth !== 'ALL') {
+                const [y, m] = filterMonth.split('-');
+                headingEl.textContent = `${y} 年 ${Number(m)} 月戰績統計`;
+            } else if (filterYear !== 'ALL') {
+                headingEl.textContent = `${filterYear} 年度戰績統計`;
+            } else {
+                headingEl.textContent = '生涯 / 全部歷史戰績統計';
+            }
 
             let totalSpent = 0;
             let totalPoints = 0;
@@ -1490,19 +1583,82 @@
                 netEl.textContent = `-$${Math.abs(netProfit).toLocaleString()}`;
             }
 
+            // 渲染「各月戰績總覽卡片」 (當檢視全部年月或單一年份時顯示)
+            const monthlySection = document.getElementById('monthlySummarySection');
+            const monthlyGrid = document.getElementById('monthlySummaryGrid');
+            const monthlyCount = document.getElementById('monthlySummaryCount');
+
+            if (filterMonth === 'ALL' && filtered.length > 0) {
+                const monthMap = {};
+                filtered.forEach(s => {
+                    const ym = s.date.slice(0, 7);
+                    if (!monthMap[ym]) {
+                        monthMap[ym] = { ym, days: 0, spent: 0, points: 0, value: 0, qty: 0 };
+                    }
+                    monthMap[ym].days += 1;
+                    monthMap[ym].spent += (s.totalSpent || 0);
+                    monthMap[ym].points += (s.totalPoints || 0);
+                    monthMap[ym].value += (s.totalValue || 0);
+                    monthMap[ym].qty += (s.totalQty || 0);
+                });
+
+                const monthlyList = Object.values(monthMap).sort((a, b) => b.ym.localeCompare(a.ym));
+                monthlyCount.textContent = `共 ${monthlyList.length} 個月份`;
+                monthlySection.classList.remove('hidden');
+
+                monthlyGrid.innerHTML = monthlyList.map(m => {
+                    const mProfit = m.value - m.spent;
+                    const isMWin = mProfit >= 0;
+                    const [y, mm] = m.ym.split('-');
+                    return `
+                        <button type="button" onclick="selectSpecificYearMonth('${m.ym}')" class="arcade-btn text-left bg-slate-50/90 hover:bg-purple-50/60 border border-slate-200/80 hover:border-purple-300 rounded-2xl p-3.5 transition space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="font-black text-sm text-slate-800">${y} 年 ${Number(mm)} 月</span>
+                                <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${isMWin ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                    ${isMWin ? `+$${mProfit.toLocaleString()}` : `-$${Math.abs(mProfit).toLocaleString()}`}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5 text-[11px] pt-1 border-t border-slate-200/60">
+                                <div>
+                                    <span class="text-slate-400 block">出擊 / 夾獲</span>
+                                    <span class="font-bold text-slate-700">${m.days}天 / ${m.qty}件</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block">月總花費</span>
+                                    <span class="font-bold text-amber-700">$${m.spent.toLocaleString()}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block">月總價值</span>
+                                    <span class="font-bold text-cyan-700">$${m.value.toLocaleString()}</span>
+                                </div>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                monthlySection.classList.add('hidden');
+            }
+
             const listContainer = document.getElementById('historyRecordsList');
             if (filtered.length === 0) {
                 listContainer.innerHTML = `
                     <div class="bg-white rounded-3xl p-10 text-center border border-slate-200/80">
                         <i data-lucide="calendar-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
-                        <p class="font-bold text-slate-500 text-sm">尚無戰績紀錄</p>
+                        <p class="font-bold text-slate-500 text-sm">該區間尚無戰績紀錄</p>
                     </div>
                 `;
                 lucide.createIcons();
                 return;
             }
 
-            listContainer.innerHTML = filtered.map(session => {
+            listContainer.innerHTML = (filterMonth !== 'ALL' ? `
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-xs font-extrabold text-slate-500">當月每日戰績明細（共 ${filtered.length} 筆）</span>
+                    <button type="button" onclick="populateMonthDropdown('ALL'); renderHistoryStats();" class="text-xs font-bold text-purple-600 hover:underline">
+                        ← 返回查看全部月份總覽
+                    </button>
+                </div>
+            ` : '') + filtered.map(session => {
                 const isWin = (session.netProfit || 0) >= 0;
                 const itemsTags = (session.items || []).map(i => 
                     `<span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg">
